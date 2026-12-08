@@ -78,11 +78,61 @@ Database connection is configured in [`backend/config/db.js`](backend/config/db.
   npm test
   ```
 
+## Authentication, Middleware & REST API
+
+### Authentication Architecture
+- **Password Hashing (`bcryptjs`):** Customer registration hashes passwords with 10 salt rounds (`bcrypt.hash(password, 10)`) and never stores or returns plaintext passwords. Login selects `+password` explicitly and verifies with `bcrypt.compare`.
+- **JWT Workflow (`jsonwebtoken`):** Successful registration or login signs a token `{ id, role, email }` with `process.env.JWT_SECRET` (expiry `process.env.JWT_EXPIRES_IN || '7d'`). Protected routes require `Authorization: Bearer <token>`.
+- **Role-Based Access Control:** Public registration always assigns `role: "customer"` and rejects privileged role requests (`403`). `authGuard` verifies the JWT and attaches `req.user`; `authorize(...roles)` enforces `customer` vs `agent` permissions (`403` on mismatch).
+- **Middleware Pipeline:** `requestLogger` → route handlers (`authGuard`, `authorize`, `validateParcel`) → `notFound` (404) → `errorHandler` (handles `CastError` 400, duplicate key `11000` 409, `ValidationError` 400, JWT errors 401).
+
+### API Endpoints (`/api/v1`)
+
+| Method | Endpoint | Auth / Role | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | Public | Health check |
+| `POST` | `/api/v1/auth/register` | Public | Register a customer account |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate and receive JWT |
+| `GET` | `/api/v1/auth/me` | `authGuard` | Get authenticated user profile |
+| `GET` | `/api/v1/hubs` | Public | List active courier hubs |
+| `PATCH` | `/api/v1/hubs/:id` | `authGuard` + `agent` | Update hub details |
+| `POST` | `/api/v1/parcels` | `authGuard` + `customer` + `validateParcel` | Book a parcel (backend calculates charge) |
+| `GET` | `/api/v1/parcels/my` | `authGuard` + `customer` | List logged-in customer's parcels (`?status=`) |
+| `GET` | `/api/v1/parcels` | `authGuard` + `agent` | List all parcels (`?status=`) |
+| `GET` | `/api/v1/parcels/track/:trackingId` | Public | Track parcel status by tracking ID |
+| `PATCH` | `/api/v1/parcels/:id/cancel` | `authGuard` + `customer` | Cancel own `Booked` parcel |
+| `PATCH` | `/api/v1/parcels/:id/status` | `authGuard` + `agent` | Advance parcel status one step forward |
+
+#### Example Requests & Responses
+
+**Register (`POST /api/v1/auth/register`)**
+```json
+// Request Body
+{ "name": "Aarav Patel", "email": "aarav@example.com", "password": "Password123!", "phone": "9876543210" }
+
+// 201 Created
+{ "success": true, "message": "Registration successful", "data": { "token": "<jwt>", "user": { "_id": "...", "name": "Aarav Patel", "email": "aarav@example.com", "role": "customer" } } }
+```
+
+**Book Parcel (`POST /api/v1/parcels`)** — Header: `Authorization: Bearer <token>`
+```json
+// Request Body
+{ "originHub": "<hubId1>", "destinationHub": "<hubId2>", "recipientName": "Riya Shah", "recipientPhone": "9876500001", "deliveryAddress": "10 CG Road, Ahmedabad", "weightKg": 2, "serviceType": "Express" }
+
+// 201 Created (charge calculated on backend: (50 + 20 * 2) * 1.5 = 135)
+{ "success": true, "message": "Parcel booked successfully", "data": { "trackingId": "SP-...", "charge": 135, "status": "Booked" } }
+```
+
+**Error Response Example (`401` / `400` / `403`)**
+```json
+{ "success": false, "message": "Invalid credentials" }
+```
+
 ## Milestones
 
 - [x] Milestone 0: Repository Inspection and Setup
 - [x] Milestone 1: MongoDB and Mongoose
-- [ ] Milestone 2: Express Backend and Authentication
+- [x] Milestone 2: Express Backend and Authentication
 - [ ] Milestone 3: React Frontend
 - [ ] Milestone 4: Frontend and Backend Integration
 - [ ] Milestone 5: Caching and EventEmitter
