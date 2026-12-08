@@ -93,6 +93,9 @@ describe('Milestone 4 — Frontend-Backend API Integration & Error Handling', ()
       sort() {
         return this;
       },
+      lean() {
+        return this;
+      },
       then(resolve) {
         let out = val;
         if (this._select === '-password' && out && !Array.isArray(out)) {

@@ -20,6 +20,7 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
   let dbCustomers;
   let dbHubs;
   let dbParcels;
+  let parcelCreateError;
 
   let hubA;
   let hubB;
@@ -71,6 +72,9 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
         }
         return this;
       },
+      lean() {
+        return this;
+      },
       then(resolve, reject) {
         try {
           let out = items;
@@ -104,6 +108,7 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
 
   beforeEach(async (t) => {
     cache.flushAll();
+    parcelCreateError = null;
     const agentPasswordHash = await bcrypt.hash('AgentPass123!', 10);
 
     hubA = {
@@ -219,6 +224,7 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
     }
 
     t.mock.method(Parcel, 'create', async (doc) => {
+      if (parcelCreateError) throw parcelCreateError;
       const modelDoc = new Parcel(doc);
       const valErr = modelDoc.validateSync();
       if (valErr) throw valErr;
@@ -418,6 +424,46 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
   });
 
   describe('Parcel APIs, Pricing, Ownership & Status Workflow', () => {
+    it('logs a sanitized diagnostic when the parcel database write fails', async () => {
+      const reg = await registerCustomer('write-failure@test.com');
+      parcelCreateError = Object.assign(
+        new Error('insert rejected: password=hunter2 token=eyJhbGci.eyJzdWI.signature'),
+        { name: 'MongoServerError', code: 13 }
+      );
+
+      const previousNodeEnv = process.env.NODE_ENV;
+      const previousConsoleError = console.error;
+      let logged = '';
+      process.env.NODE_ENV = 'development';
+      console.error = (message) => { logged += String(message); };
+      let result;
+      try {
+        result = await api('/parcels', {
+          method: 'POST',
+          token: reg.json.data.token,
+          body: {
+            originHub: String(hubA._id),
+            destinationHub: String(hubB._id),
+            recipientName: 'Frontend Payload Receiver',
+            recipientPhone: '9876543210',
+            deliveryAddress: '123 Test Road, Ahmedabad',
+            weightKg: 1,
+            serviceType: 'Standard',
+          },
+        });
+      } finally {
+        console.error = previousConsoleError;
+        if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previousNodeEnv;
+      }
+
+      assert.equal(result.status, 500);
+      assert.equal(result.json.message, 'Internal server error');
+      assert.match(logged, /POST \/api\/v1\/parcels\s+MongoServerError/);
+      assert.match(logged, /insert rejected/);
+      assert.doesNotMatch(logged, /hunter2|eyJhbGci|password=hunter2|token=eyJ/);
+    });
+
     it('books Standard and Express parcels calculating charges strictly on the backend', async () => {
       const reg = await registerCustomer('sender@test.com');
       const token = reg.json.data.token;
@@ -536,6 +582,8 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
       assert.deepEqual(my1Cached.json.data, my1.json.data);
       assert.equal(my1.json.data.length, 1);
       assert.equal(my1.json.data[0]._id, p1.json.data._id);
+      assert.equal(my1.json.data[0].originHub._id, String(hubA._id));
+      assert.equal(my1.json.data[0].destinationHub._id, String(hubB._id));
 
       const my2 = await api('/parcels/my', { token: t2 });
       assert.equal(my2.json.cache, 'MISS');
@@ -581,6 +629,8 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
       assert.equal(trackRes.status, 200);
       assert.equal(trackRes.json.data.trackingId, p2.json.data.trackingId);
       assert.equal(trackRes.json.data.customer, undefined);
+      assert.equal(trackRes.json.data.originHub._id, String(hubB._id));
+      assert.equal(trackRes.json.data.destinationHub._id, String(hubA._id));
 
       const missingTrack = await api('/parcels/track/SP-DOES-NOT-EXIST');
       assert.equal(missingTrack.status, 404);

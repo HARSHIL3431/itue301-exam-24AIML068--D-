@@ -83,7 +83,8 @@ async function getMyParcels(req, res, next) {
       data: await Parcel.find(filter)
         .populate('originHub', 'name code city')
         .populate('destinationHub', 'name code city')
-        .sort({ createdAt: -1 }),
+        .sort({ createdAt: -1 })
+        .lean(),
     }));
     sendCached(res, result, { body: result.value });
   } catch (error) {
@@ -109,7 +110,8 @@ async function getAllParcels(req, res, next) {
         .populate('customer', 'name email')
         .populate('originHub', 'name code city')
         .populate('destinationHub', 'name code city')
-        .sort({ createdAt: -1 }),
+        .sort({ createdAt: -1 })
+        .lean(),
     }));
     sendCached(res, result, { body: result.value });
   } catch (error) {
@@ -127,7 +129,8 @@ async function trackParcel(req, res, next) {
     const result = await getOrLoad(`parcels:tracking:${trackingId}`, async () => {
       const parcel = await Parcel.findOne({ trackingId })
         .populate('originHub', 'name code city')
-        .populate('destinationHub', 'name code city');
+        .populate('destinationHub', 'name code city')
+        .lean();
 
       if (!parcel) throw new AppError('Parcel not found', 404);
       return {
