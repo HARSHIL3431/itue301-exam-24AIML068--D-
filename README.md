@@ -51,6 +51,13 @@ npm install
 npm run dev
 ```
 
+### Environment Variables
+
+Set these in local, ignored environment files; never commit their values:
+
+- Backend `backend/.env`: `PORT`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `NODE_ENV`.
+- Frontend `frontend/.env`: `VITE_API_BASE_URL` (defaults to `http://localhost:5000/api/v1`).
+
 ## Database Layer (MongoDB Atlas & Mongoose)
 
 Database connection is configured in [`backend/config/db.js`](backend/config/db.js) using `process.env.MONGODB_URI`.
@@ -180,6 +187,16 @@ npm run build   # Build production bundle into dist/
 - Run backend tests with `cd backend && npm test`; run frontend tests and production build with `cd frontend && npm test && npm run build`.
 - Reproduce the isolated cache demonstration with `cd backend && node --test tests/cache-events.test.js`. It prints measured test-loader MISS and cache-lookup HIT times. These test timings use in-memory fixtures, not live MongoDB Atlas.
 - See [`reports/MILESTONE_5_REPORT.md`](reports/MILESTONE_5_REPORT.md) for test results and verified event order.
+
+## Practical Demo
+
+1. Configure `backend/.env` and make sure the MongoDB Atlas network access list allows the exam computer; start the backend with `cd backend && npm run dev`.
+2. Start the UI in a second terminal with `cd frontend && npm run dev`, then open the Vite URL.
+3. Register or log in as a customer, book a parcel, and note its tracking ID.
+4. Show the parcel in **My Parcels**, then search that ID on **Track Parcel**. Repeat a read or run `cd backend && node --test tests/cache-events.test.js` to demonstrate cache HIT/MISS.
+5. If an agent account is available, log in as that agent and advance the parcel status in **Agent Panel**. Public registration creates customer accounts only; it does not provision an agent.
+
+The final audit and viva notes are in [`reports/FINAL_SUBMISSION_REPORT.md`](reports/FINAL_SUBMISSION_REPORT.md) and [`reports/VIVA_PREPARATION.md`](reports/VIVA_PREPARATION.md).
 
 ## Milestones
 
