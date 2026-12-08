@@ -1,17 +1,18 @@
 const mongoose = require('mongoose');
 const Hub = require('../models/Hub');
 const AppError = require('../utils/AppError');
+const { getOrLoad, invalidate, sendCached } = require('../services/responseCache');
 
 async function getHubs(req, res, next) {
   try {
     const filter = req.query.includeInactive === 'true' ? {} : { isActive: true };
-    const hubs = await Hub.find(filter).sort({ name: 1 });
-
-    res.status(200).json({
+    const key = `hubs:${req.query.includeInactive === 'true' ? 'all' : 'active'}`;
+    const result = await getOrLoad(key, async () => ({
       success: true,
       message: 'Hubs fetched successfully',
-      data: hubs,
-    });
+      data: await Hub.find(filter).sort({ name: 1 }),
+    }));
+    sendCached(res, result, { body: result.value });
   } catch (error) {
     next(error);
   }
@@ -45,6 +46,9 @@ async function updateHub(req, res, next) {
     if (!updatedHub) {
       return next(new AppError('Hub not found', 404));
     }
+
+    invalidate('hubs:');
+    invalidate('parcels:'); // Parcel responses contain populated hub details.
 
     res.status(200).json({
       success: true,

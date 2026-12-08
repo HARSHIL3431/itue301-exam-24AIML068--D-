@@ -170,6 +170,17 @@ npm run build   # Build production bundle into dist/
 - **Lazy Loading (`App.jsx`):** `Home` loads eagerly while `Login`, `Register`, `Dashboard`, `BookParcel`, `MyParcels`, `TrackParcel`, `AgentPanel`, and `NotFound` use `React.lazy()` wrapped in `ErrorBoundary` and `<Suspense fallback={<LoadingSpinner />}>`.
 - **Bundle Size Comparison:** Measured in [`reports/MILESTONE_4_REPORT.md`](reports/MILESTONE_4_REPORT.md) — initial JS entry reduced from `278.16 kB` (`91.83 kB` gzip) to `256.25 kB` (`86.89 kB` gzip) across `16` split JS chunks (`283.95 kB` total JS).
 
+## Caching & Asynchronous Notifications (Milestone 5)
+
+- **Node-cache** stores frequently read API results in memory so repeated requests can avoid a database query.
+- **TTL (time to live)** is 60 seconds. An entry is a **HIT** when it is returned from cache, and a **MISS** when the loader queries MongoDB and stores the result. Responses include backward-compatible top-level `cache` (`HIT`/`MISS`) and `timingMs` fields.
+- Cache keys include `hubs:active`, `parcels:customer:<customerId>:<status-or-all>`, `parcels:agent:<status-or-all>`, and `parcels:tracking:<trackingId>`. Customer IDs keep parcel data isolated between users.
+- Booking, cancellation, parcel status changes, and hub updates invalidate affected parcel entries; hub updates also invalidate hub-list entries. Failed database reads are not cached.
+- **EventEmitter** uses Node's built-in `events` module. A successful booking registers `parcelBooked` notification work for after the HTTP response's `finish` event, so notification processing does not delay the response. The listener catches and logs its own errors.
+- Run backend tests with `cd backend && npm test`; run frontend tests and production build with `cd frontend && npm test && npm run build`.
+- Reproduce the isolated cache demonstration with `cd backend && node --test tests/cache-events.test.js`. It prints measured test-loader MISS and cache-lookup HIT times. These test timings use in-memory fixtures, not live MongoDB Atlas.
+- See [`reports/MILESTONE_5_REPORT.md`](reports/MILESTONE_5_REPORT.md) for test results and verified event order.
+
 ## Milestones
 
 - [x] Milestone 0: Repository Inspection and Setup
@@ -177,6 +188,6 @@ npm run build   # Build production bundle into dist/
 - [x] Milestone 2: Express Backend and Authentication
 - [x] Milestone 3: React Frontend
 - [x] Milestone 4: Frontend and Backend Integration
-- [ ] Milestone 5: Caching and EventEmitter
+- [x] Milestone 5: Caching and EventEmitter
 - [ ] Milestone 6: Testing and Examination Evidence
 - [ ] Milestone 7: Final Report and Submission

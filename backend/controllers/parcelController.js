@@ -3,6 +3,8 @@ const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const AppError = require('../utils/AppError');
 const { calculateParcelCharge, getNextAllowedStatus } = require('../utils/parcelHelpers');
+const { getOrLoad, invalidate, sendCached } = require('../services/responseCache');
+const { notifyParcelBookedAfterResponse } = require('../events/notificationEmitter');
 
 async function createParcel(req, res, next) {
   try {
@@ -49,6 +51,10 @@ async function createParcel(req, res, next) {
       { path: 'destinationHub', select: 'name code city' },
     ]);
 
+    invalidate('parcels:');
+    notifyParcelBookedAfterResponse(res, parcel);
+    console.log(`Parcel saved successfully: ${parcel.trackingId}`);
+
     res.status(201).json({
       success: true,
       message: 'Parcel booked successfully',
@@ -70,16 +76,16 @@ async function getMyParcels(req, res, next) {
       filter.status = req.query.status;
     }
 
-    const parcels = await Parcel.find(filter)
-      .populate('originHub', 'name code city')
-      .populate('destinationHub', 'name code city')
-      .sort({ createdAt: -1 });
-
-    res.status(200).json({
+    const key = `parcels:customer:${req.user._id}:${req.query.status || 'all'}`;
+    const result = await getOrLoad(key, async () => ({
       success: true,
       message: 'Parcels fetched successfully',
-      data: parcels,
-    });
+      data: await Parcel.find(filter)
+        .populate('originHub', 'name code city')
+        .populate('destinationHub', 'name code city')
+        .sort({ createdAt: -1 }),
+    }));
+    sendCached(res, result, { body: result.value });
   } catch (error) {
     next(error);
   }
@@ -95,17 +101,17 @@ async function getAllParcels(req, res, next) {
       filter.status = req.query.status;
     }
 
-    const parcels = await Parcel.find(filter)
-      .populate('customer', 'name email')
-      .populate('originHub', 'name code city')
-      .populate('destinationHub', 'name code city')
-      .sort({ createdAt: -1 });
-
-    res.status(200).json({
+    const key = `parcels:agent:${req.query.status || 'all'}`;
+    const result = await getOrLoad(key, async () => ({
       success: true,
       message: 'All parcels fetched successfully',
-      data: parcels,
-    });
+      data: await Parcel.find(filter)
+        .populate('customer', 'name email')
+        .populate('originHub', 'name code city')
+        .populate('destinationHub', 'name code city')
+        .sort({ createdAt: -1 }),
+    }));
+    sendCached(res, result, { body: result.value });
   } catch (error) {
     next(error);
   }
@@ -118,30 +124,31 @@ async function trackParcel(req, res, next) {
       return next(new AppError('Tracking ID is required', 400));
     }
 
-    const parcel = await Parcel.findOne({ trackingId })
-      .populate('originHub', 'name code city')
-      .populate('destinationHub', 'name code city');
+    const result = await getOrLoad(`parcels:tracking:${trackingId}`, async () => {
+      const parcel = await Parcel.findOne({ trackingId })
+        .populate('originHub', 'name code city')
+        .populate('destinationHub', 'name code city');
 
-    if (!parcel) {
-      return next(new AppError('Parcel not found', 404));
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Parcel tracking details fetched successfully',
-      data: {
-        trackingId: parcel.trackingId,
-        status: parcel.status,
-        serviceType: parcel.serviceType,
-        weightKg: parcel.weightKg,
-        charge: parcel.charge,
-        recipientName: parcel.recipientName,
-        originHub: parcel.originHub,
-        destinationHub: parcel.destinationHub,
-        createdAt: parcel.createdAt,
-        updatedAt: parcel.updatedAt,
-      },
+      if (!parcel) throw new AppError('Parcel not found', 404);
+      return {
+        success: true,
+        message: 'Parcel tracking details fetched successfully',
+        data: {
+          trackingId: parcel.trackingId,
+          status: parcel.status,
+          serviceType: parcel.serviceType,
+          weightKg: parcel.weightKg,
+          charge: parcel.charge,
+          recipientName: parcel.recipientName,
+          originHub: parcel.originHub,
+          destinationHub: parcel.destinationHub,
+          createdAt: parcel.createdAt,
+          updatedAt: parcel.updatedAt,
+        },
+      };
     });
+
+    sendCached(res, result, { body: result.value });
   } catch (error) {
     next(error);
   }
@@ -169,6 +176,7 @@ async function cancelParcel(req, res, next) {
 
     parcel.status = 'Cancelled';
     await parcel.save();
+    invalidate('parcels:');
 
     await parcel.populate([
       { path: 'originHub', select: 'name code city' },
@@ -217,6 +225,7 @@ async function updateParcelStatus(req, res, next) {
 
     parcel.status = expectedNext;
     await parcel.save();
+    invalidate('parcels:');
 
     await parcel.populate([
       { path: 'customer', select: 'name email' },

@@ -9,6 +9,7 @@ const Customer = require('../models/Customer');
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const app = require('../server');
+const { cache } = require('../services/responseCache');
 
 describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
   let server;
@@ -102,6 +103,7 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
   });
 
   beforeEach(async (t) => {
+    cache.flushAll();
     const agentPasswordHash = await bcrypt.hash('AgentPass123!', 10);
 
     hubA = {
@@ -372,7 +374,11 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
     it('lists active hubs publicly and restricts hub updates to agents', async () => {
       const listRes = await api('/hubs');
       assert.equal(listRes.status, 200);
+      assert.equal(listRes.json.cache, 'MISS');
       assert.equal(listRes.json.data.length, 2);
+      const cachedList = await api('/hubs');
+      assert.equal(cachedList.json.cache, 'HIT');
+      assert.deepEqual(cachedList.json.data, listRes.json.data);
 
       const reg = await registerCustomer('custhub@test.com');
       const custToken = reg.json.data.token;
@@ -391,6 +397,9 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
       });
       assert.equal(agentPatch.status, 200);
       assert.equal(agentPatch.json.data.name, 'Ahmedabad Main Hub');
+      const refreshedList = await api('/hubs');
+      assert.equal(refreshedList.json.cache, 'MISS');
+      assert.equal(refreshedList.json.data.find((hub) => hub._id === String(hubA._id)).name, 'Ahmedabad Main Hub');
 
       const badIdPatch = await api('/hubs/not-a-valid-id', {
         method: 'PATCH',
@@ -520,9 +529,18 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
       });
 
       const my1 = await api('/parcels/my', { token: t1 });
+      const my1Cached = await api('/parcels/my', { token: t1 });
       assert.equal(my1.status, 200);
+      assert.equal(my1.json.cache, 'MISS');
+      assert.equal(my1Cached.json.cache, 'HIT');
+      assert.deepEqual(my1Cached.json.data, my1.json.data);
       assert.equal(my1.json.data.length, 1);
       assert.equal(my1.json.data[0]._id, p1.json.data._id);
+
+      const my2 = await api('/parcels/my', { token: t2 });
+      assert.equal(my2.json.cache, 'MISS');
+      assert.equal(my2.json.data.length, 1);
+      assert.equal(my2.json.data[0]._id, p2.json.data._id);
 
       // Customer 2 cannot cancel Customer 1's parcel
       const crossCancel = await api(`/parcels/${p1.json.data._id}/cancel`, {
@@ -538,6 +556,9 @@ describe('Milestone 2 — Authentication, Authorization & REST APIs', () => {
       });
       assert.equal(okCancel.status, 200);
       assert.equal(okCancel.json.data.status, 'Cancelled');
+      const my1AfterCancel = await api('/parcels/my', { token: t1 });
+      assert.equal(my1AfterCancel.json.cache, 'MISS');
+      assert.equal(my1AfterCancel.json.data[0].status, 'Cancelled');
 
       // Cancelling again fails with 400
       const reCancel = await api(`/parcels/${p1.json.data._id}/cancel`, {
