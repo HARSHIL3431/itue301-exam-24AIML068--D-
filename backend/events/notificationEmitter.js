@@ -2,14 +2,19 @@ const { EventEmitter } = require('node:events');
 
 const notificationEmitter = new EventEmitter();
 
-notificationEmitter.on('parcelBooked', async ({ trackingId, customerId }) => {
+async function handleBookingNotification({ trackingId, customerId }, processNotification = () =>
+  new Promise((resolve) => setImmediate(resolve))) {
   try {
     console.log(`Notification listener started for ${trackingId}`);
-    await new Promise((resolve) => setImmediate(resolve));
+    await processNotification();
     console.log(`Booking notification processed for ${trackingId} (customer ${customerId})`);
   } catch (error) {
     console.error(`Notification processing failed for ${trackingId}: ${error.message}`);
   }
+}
+
+notificationEmitter.on('parcelBooked', (event) => {
+  void handleBookingNotification(event);
 });
 
 function notifyParcelBookedAfterResponse(res, parcel) {
@@ -25,4 +30,4 @@ function notifyParcelBookedAfterResponse(res, parcel) {
   });
 }
 
-module.exports = { notificationEmitter, notifyParcelBookedAfterResponse };
+module.exports = { notificationEmitter, notifyParcelBookedAfterResponse, handleBookingNotification };

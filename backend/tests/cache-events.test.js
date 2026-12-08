@@ -3,7 +3,11 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const NodeCache = require('node-cache');
 const { TTL_SECONDS, cache, getOrLoad, invalidate } = require('../services/responseCache');
-const { notificationEmitter, notifyParcelBookedAfterResponse } = require('../events/notificationEmitter');
+const {
+  notificationEmitter,
+  notifyParcelBookedAfterResponse,
+  handleBookingNotification,
+} = require('../events/notificationEmitter');
 
 describe('node-cache response caching', () => {
   it('uses a 60 second TTL and reports a MISS followed by a timed HIT', async () => {
@@ -67,5 +71,20 @@ describe('parcelBooked notification event', () => {
     assert.ok(order.indexOf('http-response-completed') < order.indexOf('event-triggered'));
     assert.ok(order.indexOf('event-triggered') > order.indexOf('after-finish'));
     assert.equal(notificationEmitter.listenerCount('parcelBooked'), 1);
+  });
+
+  it('catches asynchronous notification processing errors', async () => {
+    let loggedError = '';
+    const onError = console.error;
+    console.error = (message) => { loggedError = message; };
+    try {
+      await handleBookingNotification(
+        { trackingId: 'SP-FAIL', customerId: 'customer-id' },
+        async () => { throw new Error('notification error'); }
+      );
+    } finally {
+      console.error = onError;
+    }
+    assert.match(loggedError, /SP-FAIL.*notification error/);
   });
 });

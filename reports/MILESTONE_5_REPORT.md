@@ -35,7 +35,7 @@ The API regression uses mocked Mongoose models and a real local HTTP server. Cac
 
 ## Test results
 
-- Backend: `npm test` — 29 passed, 0 failed. Includes existing API/database regression tests and the new cache/event tests.
+- Backend: `npm test` — 30 passed, 0 failed. Includes existing API/database regression tests and the new cache/event tests.
 - Frontend: `npm test` — 8 passed, 0 failed.
 - Frontend: `npm run build` — succeeded with Vite.
 - No screenshots directory was present in the repository, so terminal evidence is recorded here instead.
