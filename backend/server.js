@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const connectDB = require('./config/db');
 
 dotenv.config();
 
@@ -19,10 +20,20 @@ app.get('/api/v1/health', (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+async function startServer() {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`SwiftParcel backend server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error(`Failed to start server: ${error.message}`);
+    process.exit(1);
+  }
+}
+
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`SwiftParcel backend server running on port ${PORT}`);
-  });
+  startServer();
 }
 
 module.exports = app;

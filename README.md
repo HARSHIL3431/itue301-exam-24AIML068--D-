@@ -37,6 +37,8 @@ cd backend
 cp .env.example .env
 # Update .env with your MongoDB Atlas URI and JWT secret
 npm install
+npm run seed   # Seeds 3 default hubs into MongoDB Atlas (idempotent)
+npm test       # Runs isolated database and schema tests
 npm run dev
 ```
 
@@ -49,10 +51,37 @@ npm install
 npm run dev
 ```
 
+## Database Layer (MongoDB Atlas & Mongoose)
+
+Database connection is configured in [`backend/config/db.js`](backend/config/db.js) using `process.env.MONGODB_URI`.
+
+### Models
+
+1. **Customer** (`backend/models/Customer.js`)
+   - Fields: `name`, `email` (unique, lowercase), `password` (min 6 chars, `select: false`), `phone`, `role` (`customer` | `agent`, default `customer`), `timestamps`.
+2. **Hub** (`backend/models/Hub.js`)
+   - Fields: `name`, `code` (unique, uppercase), `city`, `state`, `address`, `isActive` (default `true`), `timestamps`.
+3. **Parcel** (`backend/models/Parcel.js`)
+   - Fields: `trackingId` (unique, auto-generated `SP-...`), `customer` (`ObjectId` ref `Customer`), `originHub` (`ObjectId` ref `Hub`), `destinationHub` (`ObjectId` ref `Hub`), `recipientName`, `recipientPhone`, `deliveryAddress`, `weightKg` (min `0.1`), `serviceType` (`Standard` | `Express`), `charge`, `status` (`Booked` | `In Transit` | `Out for Delivery` | `Delivered` | `Cancelled`), `timestamps`.
+   - Compound index: `{ customer: 1, status: 1, createdAt: -1 }`.
+
+### Seeding & Database Tests
+
+- Seed default hubs (`AMD-01`, `BOM-01`, `DEL-01`) non-destructively:
+  ```bash
+  cd backend
+  npm run seed
+  ```
+- Run isolated Mongoose validation, index, connection-failure, and seed tests:
+  ```bash
+  cd backend
+  npm test
+  ```
+
 ## Milestones
 
 - [x] Milestone 0: Repository Inspection and Setup
-- [ ] Milestone 1: MongoDB and Mongoose
+- [x] Milestone 1: MongoDB and Mongoose
 - [ ] Milestone 2: Express Backend and Authentication
 - [ ] Milestone 3: React Frontend
 - [ ] Milestone 4: Frontend and Backend Integration
