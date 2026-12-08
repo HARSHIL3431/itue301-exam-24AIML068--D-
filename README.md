@@ -128,12 +128,47 @@ Database connection is configured in [`backend/config/db.js`](backend/config/db.
 { "success": false, "message": "Invalid credentials" }
 ```
 
+## React Frontend Architecture
+
+### Directory Layout (`frontend/src/`)
+- `context/AuthContext.jsx` — Manages `user`, `token`, `isAuthenticated`, `authLoading`, `login`, `register`, `logout`, and automatic session clearing on HTTP `401` responses (never stores passwords).
+- `services/api.js` — Axios client configured with `import.meta.env.VITE_API_BASE_URL` (see `frontend/.env.example`), Bearer token request interceptor, and `authService`, `hubService`, `parcelService`.
+- `components/ProtectedRoute.jsx` — Guards authenticated routes and enforces `allowedRoles` (`customer` vs `agent`).
+- `components/layout/` — `NavBar.jsx`, `Footer.jsx`, `DashboardLayout.jsx`.
+- `components/common/` — `Button.jsx`, `Input.jsx`, `Select.jsx`, `StatusBadge.jsx`, `LoadingSpinner.jsx`, `ErrorMessage.jsx`, `EmptyState.jsx`.
+- `components/parcels/` — `ParcelCard.jsx`, `ParcelTable.jsx`.
+- `utils/pricing.js` — Client-side charge estimator (`estimateParcelCharge`), status workflow map (`NEXT_STATUS_MAP`), and formatting helpers.
+
+### Pages & Routing (`App.jsx`)
+| Route | Page | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/` | `Home` | Public | Landing page with tracking lookup and Book Parcel CTA |
+| `/register` | `Register` | Public | Customer-only registration with controlled validation |
+| `/login` | `Login` | Public | Customer/Agent login with show/hide password toggle |
+| `/track` | `TrackParcel` | Public | Public parcel status lookup by tracking ID |
+| `/dashboard` | `Dashboard` | `customer` | Customer summary stats and recent parcels |
+| `/book` | `BookParcel` | `customer` | Controlled parcel booking form with live charge estimate |
+| `/my-parcels` | `MyParcels` | `customer` | Filterable parcel cards with cancel action |
+| `/agent` | `AgentPanel` | `agent` | Agent shipment table with 1-step status updates |
+| `*` | `NotFound` | Public | 404 fallback page |
+
+### Frontend Commands
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev     # Start Vite development server
+npm test        # Run frontend utility unit tests
+npm run build   # Build production bundle into dist/
+```
+
 ## Milestones
 
 - [x] Milestone 0: Repository Inspection and Setup
 - [x] Milestone 1: MongoDB and Mongoose
 - [x] Milestone 2: Express Backend and Authentication
-- [ ] Milestone 3: React Frontend
+- [x] Milestone 3: React Frontend
 - [ ] Milestone 4: Frontend and Backend Integration
 - [ ] Milestone 5: Caching and EventEmitter
 - [ ] Milestone 6: Testing and Examination Evidence
