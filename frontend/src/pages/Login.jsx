@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../utils/apiError';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -51,8 +52,7 @@ export default function Login() {
       navigate(destination, { replace: true });
     } catch (err) {
       setApiError(
-        err.response?.data?.message ||
-          'Login failed. Check your credentials and backend connection.'
+        getApiErrorMessage(err, 'Login failed. Check your credentials and backend connection.')
       );
     }
   }

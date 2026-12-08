@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { parcelService } from '../services/api';
 import { formatCurrency, formatDate } from '../utils/pricing';
+import { getApiErrorMessage } from '../utils/apiError';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import StatusBadge from '../components/common/StatusBadge';
@@ -28,9 +29,7 @@ export default function TrackParcel() {
       const res = await parcelService.trackParcel(cleanId);
       setParcel(res.data);
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Unable to fetch parcel tracking details.'
-      );
+      setError(getApiErrorMessage(err, 'Unable to fetch parcel tracking details.'));
     } finally {
       setLoading(false);
     }

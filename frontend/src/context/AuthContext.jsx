@@ -20,7 +20,7 @@ function readStoredUser() {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY));
   const [user, setUser] = useState(() => readStoredUser());
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
 
   const persistSession = useCallback((nextToken, nextUser) => {
     if (nextToken && nextUser) {
@@ -42,6 +42,40 @@ export function AuthProvider({ children }) {
     registerUnauthorizedHandler(() => {
       logout();
     });
+  }, [logout]);
+
+  // Verify and refresh user profile via GET /api/v1/auth/me when a stored token exists
+  useEffect(() => {
+    let active = true;
+    const storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!storedToken) {
+      setAuthLoading(false);
+      return undefined;
+    }
+
+    async function verifySession() {
+      setAuthLoading(true);
+      try {
+        const res = await authService.getMe();
+        if (active && res?.data?.user) {
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.data.user));
+          setUser(res.data.user);
+        }
+      } catch (err) {
+        if (active && err.response?.status === 401) {
+          logout();
+        }
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
+      }
+    }
+
+    verifySession();
+    return () => {
+      active = false;
+    };
   }, [logout]);
 
   const login = useCallback(

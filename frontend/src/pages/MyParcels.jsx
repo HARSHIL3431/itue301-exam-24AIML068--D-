@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parcelService } from '../services/api';
 import { PARCEL_STATUSES } from '../utils/pricing';
+import { getApiErrorMessage } from '../utils/apiError';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import ParcelCard from '../components/parcels/ParcelCard';
 import Button from '../components/common/Button';
@@ -17,6 +18,8 @@ export default function MyParcels() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [confirmCancelId, setConfirmCancelId] = useState('');
+  const [cancellingId, setCancellingId] = useState('');
 
   const fetchParcels = useCallback(async (filter) => {
     setLoading(true);
@@ -25,9 +28,7 @@ export default function MyParcels() {
       const res = await parcelService.getMyParcels(filter);
       setParcels(res.data || []);
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Failed to fetch parcels from backend API.'
-      );
+      setError(getApiErrorMessage(err, 'Failed to fetch parcels from backend API.'));
       setParcels([]);
     } finally {
       setLoading(false);
@@ -38,15 +39,19 @@ export default function MyParcels() {
     fetchParcels(statusFilter);
   }, [statusFilter, fetchParcels]);
 
-  async function handleCancel(parcelId) {
+  async function handleConfirmCancel(parcelId) {
+    setCancellingId(parcelId);
     setActionMessage('');
     setError('');
     try {
       await parcelService.cancelParcel(parcelId);
+      setConfirmCancelId('');
       setActionMessage('Parcel cancelled successfully.');
-      fetchParcels(statusFilter);
+      await fetchParcels(statusFilter);
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to cancel parcel.');
+      setError(getApiErrorMessage(err, 'Unable to cancel parcel.'));
+    } finally {
+      setCancellingId('');
     }
   }
 
@@ -110,14 +115,43 @@ export default function MyParcels() {
             <ParcelCard
               key={parcel._id}
               parcel={parcel}
-              onCancel={handleCancel}
               actionSlot={
-                <Link
-                  to={`/track?trackingId=${encodeURIComponent(parcel.trackingId)}`}
-                  className="btn btn-outline btn-sm"
-                >
-                  Track
-                </Link>
+                <>
+                  <Link
+                    to={`/track?trackingId=${encodeURIComponent(parcel.trackingId)}`}
+                    className="btn btn-outline btn-sm"
+                  >
+                    Track
+                  </Link>
+                  {parcel.status === 'Booked' && confirmCancelId !== parcel._id && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => setConfirmCancelId(parcel._id)}
+                    >
+                      Cancel Parcel
+                    </Button>
+                  )}
+                  {parcel.status === 'Booked' && confirmCancelId === parcel._id && (
+                    <>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={cancellingId === parcel._id}
+                        onClick={() => handleConfirmCancel(parcel._id)}
+                      >
+                        {cancellingId === parcel._id ? 'Cancelling...' : 'Confirm Cancel'}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setConfirmCancelId('')}
+                      >
+                        Keep
+                      </Button>
+                    </>
+                  )}
+                </>
               }
             />
           ))}

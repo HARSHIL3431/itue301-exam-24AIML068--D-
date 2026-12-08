@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../utils/apiError';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -59,8 +60,7 @@ export default function Register() {
       navigate('/dashboard');
     } catch (err) {
       setApiError(
-        err.response?.data?.message ||
-          'Unable to complete registration. Ensure the backend API is running.'
+        getApiErrorMessage(err, 'Unable to complete registration. Ensure the backend API is running.')
       );
     }
   }

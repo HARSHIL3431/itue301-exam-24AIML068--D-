@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { parcelService } from '../services/api';
+import { getApiErrorMessage } from '../utils/apiError';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import ErrorMessage from '../components/common/ErrorMessage';
@@ -27,8 +28,7 @@ export default function Dashboard() {
       } catch (err) {
         if (active) {
           setError(
-            err.response?.data?.message ||
-              'Unable to load parcel summary from backend API right now.'
+            getApiErrorMessage(err, 'Unable to load parcel summary from backend API right now.')
           );
           setParcels([]);
         }

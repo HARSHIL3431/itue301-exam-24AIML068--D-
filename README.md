@@ -159,9 +159,16 @@ cd frontend
 cp .env.example .env
 npm install
 npm run dev     # Start Vite development server
-npm test        # Run frontend utility unit tests
+npm test        # Run frontend utility and API integration tests
 npm run build   # Build production bundle into dist/
 ```
+
+## Frontend–Backend Integration & Lazy Loading
+
+- **API Base URL & Error Handling:** `frontend/src/services/api.js` reads `import.meta.env?.VITE_API_BASE_URL` (default `http://localhost:5000/api/v1`) with a 10s timeout, Bearer token injection, 401 session-expiry logout (excluding `/auth/login` and `/auth/register`), and centralized `getApiErrorMessage()` in `frontend/src/utils/apiError.js`.
+- **Session Verification:** On mount, `AuthContext` calls `GET /api/v1/auth/me` whenever a stored JWT is present.
+- **Lazy Loading (`App.jsx`):** `Home` loads eagerly while `Login`, `Register`, `Dashboard`, `BookParcel`, `MyParcels`, `TrackParcel`, `AgentPanel`, and `NotFound` use `React.lazy()` wrapped in `ErrorBoundary` and `<Suspense fallback={<LoadingSpinner />}>`.
+- **Bundle Size Comparison:** Measured in [`reports/MILESTONE_4_REPORT.md`](reports/MILESTONE_4_REPORT.md) — initial JS entry reduced from `278.16 kB` (`91.83 kB` gzip) to `256.25 kB` (`86.89 kB` gzip) across `16` split JS chunks (`283.95 kB` total JS).
 
 ## Milestones
 
@@ -169,7 +176,7 @@ npm run build   # Build production bundle into dist/
 - [x] Milestone 1: MongoDB and Mongoose
 - [x] Milestone 2: Express Backend and Authentication
 - [x] Milestone 3: React Frontend
-- [ ] Milestone 4: Frontend and Backend Integration
+- [x] Milestone 4: Frontend and Backend Integration
 - [ ] Milestone 5: Caching and EventEmitter
 - [ ] Milestone 6: Testing and Examination Evidence
 - [ ] Milestone 7: Final Report and Submission

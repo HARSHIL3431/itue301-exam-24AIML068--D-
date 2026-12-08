@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { parcelService } from '../services/api';
 import { NEXT_STATUS_MAP, PARCEL_STATUSES } from '../utils/pricing';
+import { getApiErrorMessage } from '../utils/apiError';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import ParcelTable from '../components/parcels/ParcelTable';
 import Button from '../components/common/Button';
@@ -15,6 +16,7 @@ export default function AgentPanel() {
   const [parcels, setParcels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const [updatingId, setUpdatingId] = useState('');
 
   const fetchAllParcels = useCallback(async (filter) => {
@@ -25,8 +27,10 @@ export default function AgentPanel() {
       setParcels(res.data || []);
     } catch (err) {
       setError(
-        err.response?.data?.message ||
+        getApiErrorMessage(
+          err,
           'Unable to load parcels. Agent authentication and backend connection required.'
+        )
       );
       setParcels([]);
     } finally {
@@ -44,15 +48,23 @@ export default function AgentPanel() {
 
     setUpdatingId(parcel._id);
     setError('');
+    setActionMessage('');
     try {
       await parcelService.updateParcelStatus(parcel._id, nextStatus);
+      setActionMessage(`Updated ${parcel.trackingId} to "${nextStatus}".`);
       await fetchAllParcels(statusFilter);
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update parcel status.');
+      setError(getApiErrorMessage(err, 'Failed to update parcel status.'));
     } finally {
       setUpdatingId('');
     }
   }
+
+  const totalCount = parcels.length;
+  const activeCount = parcels.filter((p) =>
+    ['Booked', 'In Transit', 'Out for Delivery'].includes(p.status)
+  ).length;
+  const deliveredCount = parcels.filter((p) => p.status === 'Delivered').length;
 
   return (
     <DashboardLayout>
@@ -62,6 +74,21 @@ export default function AgentPanel() {
           <p className="page-subtitle">
             Advance active shipments one step at a time: Booked &rarr; In Transit &rarr; Out for Delivery &rarr; Delivered.
           </p>
+        </div>
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-label">Listed Shipments</div>
+          <div className="stat-value">{loading ? '—' : totalCount}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">In Progress</div>
+          <div className="stat-value">{loading ? '—' : activeCount}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Delivered</div>
+          <div className="stat-value">{loading ? '—' : deliveredCount}</div>
         </div>
       </div>
 
@@ -78,6 +105,11 @@ export default function AgentPanel() {
         ))}
       </div>
 
+      {actionMessage && (
+        <div className="alert alert-success" style={{ marginBottom: '1rem' }}>
+          {actionMessage}
+        </div>
+      )}
       {error && (
         <div style={{ marginBottom: '1rem' }}>
           <ErrorMessage message={error} />
@@ -99,7 +131,11 @@ export default function AgentPanel() {
           renderActions={(parcel) => {
             const nextStatus = NEXT_STATUS_MAP[parcel.status];
             if (!nextStatus) {
-              return <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>Finalized</span>;
+              return (
+                <span style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
+                  Finalized
+                </span>
+              );
             }
             return (
               <Button

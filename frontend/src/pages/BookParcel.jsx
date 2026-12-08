@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { hubService, parcelService } from '../services/api';
 import { estimateParcelCharge, formatCurrency } from '../utils/pricing';
+import { getApiErrorMessage } from '../utils/apiError';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import Input from '../components/common/Input';
 import Select from '../components/common/Select';
@@ -41,10 +42,7 @@ export default function BookParcel() {
         }
       } catch (err) {
         if (active) {
-          setHubsError(
-            err.response?.data?.message ||
-              'Unable to load courier hubs from backend API.'
-          );
+          setHubsError(getApiErrorMessage(err, 'Unable to load courier hubs from backend API.'));
         }
       } finally {
         if (active) setHubsLoading(false);
@@ -111,8 +109,7 @@ export default function BookParcel() {
       setForm(INITIAL_FORM);
     } catch (err) {
       setSubmitError(
-        err.response?.data?.message ||
-          'Parcel booking failed. Verify backend connection and input values.'
+        getApiErrorMessage(err, 'Parcel booking failed. Verify backend connection and input values.')
       );
     } finally {
       setSubmitting(false);
@@ -140,9 +137,18 @@ export default function BookParcel() {
       {bookedParcel && (
         <div className="alert alert-success" style={{ marginBottom: '1.25rem' }}>
           <strong>Parcel Booked!</strong> Tracking ID:{' '}
-          <strong>{bookedParcel.trackingId}</strong> &bull; Verified Charge:{' '}
+          <strong>{bookedParcel.trackingId}</strong> &bull; Verified Backend Charge:{' '}
           <strong>{formatCurrency(bookedParcel.charge)}</strong> &bull;{' '}
-          <Link to="/my-parcels">View My Parcels</Link>
+          <Link to={`/track?trackingId=${encodeURIComponent(bookedParcel.trackingId)}`}>
+            Track Parcel
+          </Link>{' '}
+          &bull; <Link to="/my-parcels">View My Parcels</Link>
+        </div>
+      )}
+
+      {!hubsLoading && !hubsError && hubs.length === 0 && (
+        <div className="alert alert-info" style={{ marginBottom: '1.25rem' }}>
+          No active courier hubs are currently available. Seed hubs in the backend before booking.
         </div>
       )}
 

@@ -1,12 +1,14 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+export const API_BASE_URL =
+  import.meta.env?.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 
 export const TOKEN_STORAGE_KEY = 'swiftparcel_token';
 export const USER_STORAGE_KEY = 'swiftparcel_user';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -29,7 +31,11 @@ export function registerUnauthorizedHandler(handler) {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && onUnauthorizedCallback) {
+    const requestUrl = error.config?.url || '';
+    const isAuthCredentialEndpoint =
+      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
+
+    if (error.response?.status === 401 && !isAuthCredentialEndpoint && onUnauthorizedCallback) {
       onUnauthorizedCallback();
     }
     return Promise.reject(error);
